@@ -88,6 +88,7 @@ class BackendCfg:
     low_battery_pct: int = 20     # se avisa una vez al bajar de este nivel...
     battery_rearm_pct: int = 30   # ...y se vuelve a avisar solo después de recargar sobre este
     failure_cooldown_s: float = 600.0  # una falla del mismo dispositivo se avisa a lo más una vez en este tiempo
+    state_interval_s: float = 30.0     # latido: cada cuánto se reenvía el estado de los dispositivos (PUT /edge/device-states)
 
 
 @dataclass
@@ -136,6 +137,9 @@ def load_config(path: str | os.PathLike[str]) -> Config:
         raise ValueError("Falta el token: define [server].token o la variable ALIVIA_ACTUATOR_WS_TOKEN")
     if not cfg.backend.credential:
         cfg.backend.credential = os.environ.get("ALIVIA_EDGE_CREDENTIAL", "")
+    if not cfg.backend.credential:
+        from alivia_actuator_edge.shared.provisioning import stored_credential
+        cfg.backend.credential = stored_credential() or ""
     if cfg.backend.enabled and not cfg.backend.credential:
         raise ValueError("[backend] está activo pero falta la credencial: [backend].credential o ALIVIA_EDGE_CREDENTIAL")
     return cfg

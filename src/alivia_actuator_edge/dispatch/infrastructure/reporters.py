@@ -7,12 +7,26 @@ from alivia_actuator_edge.dispatch.domain.models import Outcome
 log = logging.getLogger("alivia.actuator.report")
 
 
+NAMES = {"DOOR": "PUERTA", "WINDOW": "VENTANA", "CURTAIN": "CORTINA", "LIGHT": "LUZ"}
+STATES = {"open": "ABIERTA", "closed": "CERRADA", "on": "ENCENDIDA", "off": "APAGADA"}
+AFTER = {"open": "open", "close": "closed", "on": "on", "off": "off"}
+
+
 class LogReporter:
-    """Hasta que el backend tenga el endpoint de resultados, el reporte queda solo en el log."""
+    """Deja en el log, en una línea legible, cómo quedó cada dispositivo tras una orden (o por qué falló)."""
+
+    def __init__(self, table=None) -> None:
+        self._table = table
 
     async def report(self, outcome: Outcome) -> None:
-        log.info("[backend pendiente] dispositivo=%s accion=%s ok=%s detalle=%s", outcome.device_id, outcome.action,
-                 outcome.ok, outcome.detail)
+        device = self._table.get(outcome.device_id) if self._table is not None else None
+        name = NAMES.get(device.kind.value, device.kind.value) if device is not None else "DISPOSITIVO"
+        label = f"{name} (id {outcome.device_id})"
+        if outcome.ok:
+            state = STATES.get(outcome.state or AFTER.get(outcome.action, ""), outcome.state or outcome.action)
+            log.info("%s quedó %s en %d ms [%s]", label, state, outcome.elapsed_ms, outcome.source or "orden")
+        else:
+            log.warning("%s FALLÓ al %s: %s", label, outcome.action, outcome.detail or "sin detalle")
 
 
 class NullReporter:
